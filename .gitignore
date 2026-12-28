@@ -8,6 +8,8 @@ whisper/data
 whisper/content
 whisper/models
 whisper/whisper_experiments
+whisper/dataset
 src/test_db
 
 *.ignr
+runs

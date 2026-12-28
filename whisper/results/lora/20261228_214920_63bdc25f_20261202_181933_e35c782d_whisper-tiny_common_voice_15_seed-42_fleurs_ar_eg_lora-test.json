@@ -1,0 +1,23 @@
+{
+  "run_id": "20261228_214920_63bdc25f_20261202_181933_e35c782d_whisper-tiny_common_voice_15_seed-42_fleurs_ar_eg_lora-test",
+  "dataset": "fleurs_ar_eg",
+  "language": "arabic",
+  "split": "test",
+  "model_name": "20261202_181933_e35c782d_whisper-tiny_common_voice_15_seed-42",
+  "model_size": "tiny",
+  "base_model": "openai/whisper-tiny",
+  "adapter": "20261202_181933_e35c782d_whisper-tiny_common_voice_15_seed-42",
+  "device": "cuda",
+  "hardware": "NVIDIA GeForce RTX 3070 Laptop GPU",
+  "wer_percent": 74.04394803933471,
+  "cer_percent": 28.633494725920805,
+  "wer_arabic_percent": 68.47635726795096,
+  "cer_arabic_percent": 26.45518739815318,
+  "n_evaluated": 428,
+  "batch_size": 16,
+  "latency_total_s": 22.972786311001983,
+  "latency_mean_ms": 53.67473437149996,
+  "audio_total_s": 4685.4030625,
+  "audio_mean_s": 10.947203417056073,
+  "rtf_overall": 0.004903054444742764
+}

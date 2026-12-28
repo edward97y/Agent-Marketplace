@@ -25,9 +25,34 @@ services:
       - backend
     restart: always
 
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: MarketPlace_api
+    ports:
+      - "8001:8000"
+    env_file:
+      - ../.env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USERNAME}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_Market_DATABASE}
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../whisper/runs:/app/whisper/runs:ro
+      - marketplace_huggingface_cache:/root/.cache/huggingface
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: always
+
 networks:
   backend:
     driver: bridge
 
 volumes:
   marketplace_postgres_data:
+  marketplace_huggingface_cache:

@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     RAG_RRF_K:int=60
     RAG_MAX_FILE_SIZE_MB:int=10
 
+    WHISPER_BASE_MODEL_NAME:str="openai/whisper-small"
+    WHISPER_ADAPTER_PATH:str|None=None
+    WHISPER_LANGUAGE:str="arabic"
+    WHISPER_TASK:str="transcribe"
+    WHISPER_NUM_BEAMS:int=1
+    WHISPER_GENERATION_MAX_LENGTH:int=225
+    WHISPER_MAX_FILE_SIZE_MB:int=10
+
     LANGSMITH_TRACING:bool
     LANGSMITH_API_KEY:str
     LANGSMITH_PROJECT:str
