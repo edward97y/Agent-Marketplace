@@ -136,13 +136,15 @@ def test_lora_load_local_dataset_keeps_every_clip_without_a_sample_size(tmp_path
     assert list(notebook["load_local_dataset"]("casablanca_egypt")["id"]) == [0, 1, 2]
 
 
-def test_lora_full_run_tests_every_adapter_on_every_clip_of_every_dataset():
-    notebook = load_definitions(LORA_NOTEBOOK, {"SEED", "SKIP_DATASETS", "SAMPLE_SIZES", "ADAPTERS"})
+@pytest.mark.parametrize("notebook_name", EVALUATION_NOTEBOOKS)
+def test_common_voice_run_uses_the_same_2000_test_clips_and_every_adapter(notebook_name):
+    notebook = load_definitions(notebook_name, {"SEED", "SKIP_DATASETS", "SAMPLE_SIZES"})
 
     assert notebook["SEED"] == 42
-    assert notebook["SKIP_DATASETS"] == []
-    assert notebook["SAMPLE_SIZES"] == {}
-    assert notebook["ADAPTERS"] is None
+    assert notebook["SKIP_DATASETS"] == ["fleurs_ar_eg", "casablanca_egypt"]
+    assert notebook["SAMPLE_SIZES"] == {"common_voice_15_ar": 2_000}
+    if notebook_name == LORA_NOTEBOOK:
+        assert load_definitions(LORA_NOTEBOOK, {"ADAPTERS"})["ADAPTERS"] is None
 
 
 def test_lora_load_saved_results_keeps_the_latest_run_of_every_dataset_and_model(tmp_path):
