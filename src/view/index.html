@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Sales assistant</title>
+  <link rel="preload" href="fonts/readex-pro-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-activity="idle">
+  <div class="aurora" aria-hidden="true">
+    <span class="aurora-band one"></span>
+    <span class="aurora-band two"></span>
+    <span class="aurora-band three"></span>
+    <span class="aurora-band four"></span>
+  </div>
+
+  <div class="app" id="app">
+    <details class="ids" id="ids">
+      <summary aria-label="Conversation settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8"/>
+          <circle cx="16" cy="7" r="2"/>
+          <circle cx="10" cy="17" r="2"/>
+        </svg>
+        <span>Conversation</span>
+      </summary>
+      <div class="ids-fields glass">
+        <label>
+          <span>Conversation ID</span>
+          <input id="conversation-id" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="00000000-0000-0000-0000-000000000000">
+        </label>
+        <label>
+          <span>Customer ID</span>
+          <input id="customer-id" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="00000000-0000-0000-0000-000000000000">
+        </label>
+      </div>
+    </details>
+
+    <header class="presence" id="presence">
+      <div class="orb-float">
+        <div class="orb" id="orb" aria-hidden="true">
+          <span class="orb-halo"></span>
+          <span class="orb-swirl"></span>
+          <span class="orb-core"></span>
+          <span class="orb-ring"></span>
+        </div>
+      </div>
+      <div class="presence-text">
+        <h1 class="agent-name" id="agent-name" dir="auto">Your assistant</h1>
+        <p class="activity" role="status" aria-live="polite">
+          <span class="activity-text" id="activity-text">is ready</span>
+        </p>
+      </div>
+    </header>
+
+    <main class="messages glass" id="messages" role="log">
+      <section class="empty" id="empty">
+        <p class="empty-title">Ask about products, prices or your orders.</p>
+        <p class="empty-hint">Type below, or press the mic and speak in Arabic or English.</p>
+        <div class="suggestions">
+          <button type="button" class="suggestion" data-text="What do you have in stock?">What do you have in stock?</button>
+          <button type="button" class="suggestion" dir="rtl" data-text="عندكم إيه متاح دلوقتي؟">عندكم إيه متاح دلوقتي؟</button>
+          <button type="button" class="suggestion" data-text="Where is my order?">Where is my order?</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="composer">
+      <p class="status" id="status" role="status"></p>
+      <form class="composer-row glass" id="composer">
+        <button type="button" class="mic" id="mic" aria-pressed="false" aria-label="Start recording">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/>
+            <path d="M18 11.5a6 6 0 0 1-12 0M12 17.5V21M8.5 21h7"/>
+          </svg>
+        </button>
+        <textarea id="text" rows="1" dir="auto" placeholder="Write a message" aria-label="Message"></textarea>
+        <button type="submit" class="send" id="send">Send</button>
+      </form>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

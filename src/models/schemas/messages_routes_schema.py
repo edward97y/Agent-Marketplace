@@ -27,3 +27,24 @@ class MessageResponse(BaseModel):
     
 
     model_config = ConfigDict(from_attributes=True)
+
+class SendVoiceMessages(BaseModel):
+
+    conversation_id:UUID
+    customer_id:UUID
+
+class StreamChunkResponse(BaseModel):
+
+    content:str
+
+class StreamErrorResponse(BaseModel):
+
+    detail:str
+
+class StreamAgentResponse(BaseModel):
+
+    name:str
+
+class StreamToolResponse(BaseModel):
+
+    name:str

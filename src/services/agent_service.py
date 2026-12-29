@@ -11,6 +11,7 @@ from models.enums.db_enum import RunStatus
 from .summery_service import ConversationSummarizer
 from .db_services.memory_service import MemoryService
 from models.schemas.memory_db_schema import GetMemory,CreateMemory
+from models.schemas.messages_routes_schema import StreamToolResponse
 from .db_services.messages import MessageDBService
 import time
 
@@ -195,6 +196,80 @@ class AgentServiceManger(Base):
             return content,message.id
         except Exception:
             self.logger.error("error while running the agent",exc_info=True)
+            if agent_runs is not None:
+                await agent_service.update_agent_runs_by_conversation_id(agent_runs=agent_runs,status=RunStatus.FAILED)
+
+            raise
+
+    async def stream_agent(self,conversation_id:UUID,customer_id:UUID,
+                           context,company_id:UUID,agent_id:UUID,
+                           background_tasks:BackgroundTasks|None=None):
+
+        self.logger.info("start stream agent function")
+
+        agent_service=AgentRunService(db=self.db)
+        agent_runs=None
+
+        try:
+            summary,history = await self.load_history(conversation_id=conversation_id)
+            messages = await self.to_langchain_messages(messages=history)
+
+            agent_runs=await agent_service.save_agent_runs_by_conversation_id(conversation_id=conversation_id,
+                                                                          agent_id=agent_id,
+                                                                          status=RunStatus.RUNNING)
+
+            start = time.perf_counter()
+            state=None
+
+            async for mode,data in self.agent.astream( {
+            "messages": messages,
+            "company_id":company_id,
+            "agent_runs_id":agent_runs.id,
+            "customer_id":customer_id,
+            "summary": summary
+            },
+            context=context,
+            stream_mode=["messages","values"],
+            ):
+                if mode == "values":
+                    state=data
+                    continue
+
+                chunk,metadata=data
+                if metadata.get("langgraph_node") != "chat":
+                    continue
+
+                for tool_call in getattr(chunk,"tool_calls",None) or []:
+                    if tool_call.get("name"):
+                        yield StreamToolResponse(name=tool_call["name"])
+
+                text=await self.extract_text(chunk.content)
+                if text:
+                    yield text
+
+            self.logger.info( f"[TIMING] agent.astream: "f"{time.perf_counter() - start:.3f}s")
+
+            self.logger.info("saving agent response")
+            message = state["messages"][-1]
+            content = await self.extract_text(message.content)
+
+            message=await self.save_agent_message(
+                conversation_id=conversation_id,
+                content=content
+            )
+
+            await agent_service.update_agent_runs_by_conversation_id(agent_runs=agent_runs,status=RunStatus.COMPLETED)
+
+            if len(history) + 1 >= SUMMARY_THRESHOLD:
+                if background_tasks is not None:
+                    background_tasks.add_task(self.summarize_if_needed,conversation_id)
+                else:
+                    await self.summarize_if_needed(conversation_id=conversation_id)
+
+            self.logger.info("finish stream agent function")
+            yield message
+        except Exception:
+            self.logger.error("error while streaming the agent",exc_info=True)
             if agent_runs is not None:
                 await agent_service.update_agent_runs_by_conversation_id(agent_runs=agent_runs,status=RunStatus.FAILED)
 

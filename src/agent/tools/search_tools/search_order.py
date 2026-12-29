@@ -7,8 +7,10 @@ from ...context import AgentContext
 async def search_orders(query:OrderFilter,runtime:ToolRuntime[AgentContext]):
     """
     Search the company's orders using filters .
-    Use this tool when the customer is asking about available
-    orders or wants to find an order matching specific criteria.
+    Use this tool only when the customer asks about their own orders
+    (status, details) or wants to act on an order, such as cancelling it.
+    Do not use it for greetings, thanks, small talk, product questions,
+    or unclear messages.
     
 
 

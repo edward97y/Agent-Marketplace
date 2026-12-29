@@ -1,5 +1,9 @@
 from .base_service import Base
-from models.schemas.messages_routes_schema import (GetMessages,SendMessages,MessageResponse)
+from models.schemas.messages_routes_schema import (GetMessages,SendMessages,MessageResponse,
+                                                   StreamChunkResponse,StreamErrorResponse,
+                                                   StreamAgentResponse,StreamToolResponse)
+from models.message import Message
+from pydantic import BaseModel
 from fastapi import BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import SQLAlchemyError
@@ -55,39 +59,44 @@ class MessageService(Base):
 
 
 
+    async def prepare_agent_run(self,content:str):
+        message_service=MessageDBService(db=self.db)
+        await message_service.save_user_message(content=content,conversation_id=self.conversation_id)
+        self.logger.info("Saved user message")
+
+        conversation = ConversationService(db=self.db)
+        conversation_info,agent_info,company_config = await conversation.get_conversation_context(
+            conversation_id=self.conversation_id
+        )
+        self.logger.info("Retrieved conversation, agent and company DB config")
+
+        factory = AgentFactory()
+
+        agent = factory.get_agent(agents=self.agents, agent_type=agent_info.type)
+
+        company_db_url = await self.build_database_url(config=company_config)
+        self.logger.info("Prepared company database connection")
+
+        mapping_service = SchemaMappingService(db=self.db)
+        query_service = QueryService(db=self.db,company_db_service=company_db_services,
+                                     company_database_url=company_db_url,mapping=mapping_service)
+        order_service=OrderActionService(
+        db=self.db,
+        company_db_service=company_db_services,
+        company_database_url=company_db_url,
+        mapping=mapping_service,
+         )
+        context = AgentContext(query_service=query_service, order_action_service=order_service,
+                               rag_service=RagService())
+
+        agent_service_manger = AgentServiceManger(agent=agent,db=self.db)
+        return agent_service_manger,context,conversation_info,agent_info
+
+
     async def send_message(self, content:SendMessages,background_tasks:BackgroundTasks|None=None):
         self.logger.info("Processing message send request")
         try:
-            message_service=MessageDBService(db=self.db)
-            await message_service.save_user_message(content=content,conversation_id=self.conversation_id)
-            self.logger.info("Saved user message")
-
-            conversation = ConversationService(db=self.db)
-            conversation_info,agent_info,company_config = await conversation.get_conversation_context(
-                conversation_id=self.conversation_id
-            )
-            self.logger.info("Retrieved conversation, agent and company DB config")
-
-            factory = AgentFactory()
-
-            agent = factory.get_agent(agents=self.agents, agent_type=agent_info.type)
-
-            company_db_url = await self.build_database_url(config=company_config)
-            self.logger.info("Prepared company database connection")
-
-            mapping_service = SchemaMappingService(db=self.db)
-            query_service = QueryService(db=self.db,company_db_service=company_db_services,
-                                         company_database_url=company_db_url,mapping=mapping_service)
-            order_service=OrderActionService(
-            db=self.db,
-            company_db_service=company_db_services,
-            company_database_url=company_db_url,
-            mapping=mapping_service,
-             )
-            context = AgentContext(query_service=query_service, order_action_service=order_service,
-                                   rag_service=RagService())
-
-            agent_service_manger = AgentServiceManger(agent=agent,db=self.db)
+            agent_service_manger,context,conversation_info,agent_info = await self.prepare_agent_run(content=content)
 
             response,message_id = await agent_service_manger.run_agent(
                 customer_id=self.customer_id, conversation_id=self.conversation_id,
@@ -112,6 +121,60 @@ class MessageService(Base):
                 exc_info=True,
             )
             raise
+
+
+    def build_sse_event(self,event:str,data:BaseModel)->str:
+        return f"event: {event}\ndata: {data.model_dump_json()}\n\n"
+
+
+    async def send_message_stream(self,content:str,background_tasks:BackgroundTasks|None=None):
+        self.logger.info("Processing streaming message send request")
+        try:
+            agent_service_manger,context,conversation_info,agent_info = await self.prepare_agent_run(content=content)
+            yield self.build_sse_event(event="agent",data=StreamAgentResponse(name=agent_info.name))
+
+            async for item in agent_service_manger.stream_agent(
+                customer_id=self.customer_id, conversation_id=self.conversation_id,
+                context=context, company_id=conversation_info.company_id,agent_id=agent_info.id,
+                background_tasks=background_tasks
+            ):
+                if isinstance(item,Message):
+                    result=MessageResponse(conversation_id=self.conversation_id,id=item.id,role=MessageRole.ASSISTANT,content=item.content)
+                    self.logger.info("Agent stream completed")
+                    yield self.build_sse_event(event="done",data=result)
+                elif isinstance(item,StreamToolResponse):
+                    yield self.build_sse_event(event="tool",data=item)
+                else:
+                    yield self.build_sse_event(event="token",data=StreamChunkResponse(content=item))
+
+        except ValueError as error:
+            self.logger.error(
+                f"Invalid request processing send_message_stream (conversation_id={self.conversation_id})",
+                exc_info=True,
+            )
+            yield self.build_sse_event(event="error",data=StreamErrorResponse(detail=str(error)))
+
+        except SQLAlchemyError:
+            self.logger.error(
+                f"Database error processing send_message_stream (conversation_id={self.conversation_id})",
+                exc_info=True,
+            )
+            yield self.build_sse_event(event="error",data=StreamErrorResponse(detail="Database error while processing the message"))
+
+        except Exception:
+            self.logger.error(
+                f"Unexpected error processing send_message_stream (conversation_id={self.conversation_id})",
+                exc_info=True,
+            )
+            yield self.build_sse_event(event="error",data=StreamErrorResponse(detail="Failed to generate a response"))
+
+
+    async def send_voice_message_stream(self,content:str,background_tasks:BackgroundTasks|None=None):
+        self.logger.info("Processing streaming voice message send request")
+        yield self.build_sse_event(event="transcription",data=StreamChunkResponse(content=content))
+
+        async for event in self.send_message_stream(content=content,background_tasks=background_tasks):
+            yield event
 
 
     async def get_messages(self, info: GetMessages):

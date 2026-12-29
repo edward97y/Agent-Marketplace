@@ -1,4 +1,4 @@
-.PHONY: install lint format test stop start clean check up down logs
+.PHONY: install lint format test stop start clean check up up-gpu down logs
 
 WORKERS ?= 4
 
@@ -28,6 +28,9 @@ check: lint test
 
 up:
 	docker compose -f 'docker/docker-compose.yml' up -d --build
+
+up-gpu:
+	docker compose -f docker/docker-compose.yml -f docker/docker-compose.gpu.yml up -d --build
 
 down:
 	docker compose -f docker/docker-compose.yml down
