@@ -13,3 +13,4 @@ src/test_db
 
 *.ignr
 runs
+whisper/results/lora/predictions
